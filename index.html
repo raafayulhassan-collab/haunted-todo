@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Haunted To-Do</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --surface: rgba(26, 26, 46, 0.88);
+      --border: #2d2d4e;
+      --accent-purple: #a020f0;
+      --accent-orange: #ff6600;
+      --text: #e8e8f0;
+      --text-muted: #888899;
+    }
+
+    /* -------------------------------------------------------------------------
+       Global Reset (Requirement 10.4, 10.6)
+       ------------------------------------------------------------------------- */
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* -------------------------------------------------------------------------
+       Base — body (Requirements 10.1, 10.2)
+       ------------------------------------------------------------------------- */
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 3rem;
+    }
+
+    /* -------------------------------------------------------------------------
+       App Container (Requirement 10.4)
+       ------------------------------------------------------------------------- */
+
+    .app-container {
+      position: relative;
+      z-index: 1; /* sits above the spooky background layer */
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 1rem;
+    }
+
+    /* -------------------------------------------------------------------------
+       Spooky background: moon, fog and bats
+       ------------------------------------------------------------------------- */
+
+    #spooky-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 85% 0%, rgba(90, 40, 140, 0.28), transparent 55%),
+        radial-gradient(ellipse at 50% 120%, rgba(30, 70, 45, 0.25), transparent 60%);
+    }
+
+    .moon {
+      position: absolute;
+      top: 7vh;
+      right: 7vw;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      opacity: 0.85;
+      background: radial-gradient(circle at 35% 35%, #fffbe8 0%, #f3e9c6 45%, #d9cc9e 72%, #bfae7c 100%);
+      box-shadow: 0 0 40px 12px rgba(255, 240, 190, 0.3),
+                  0 0 120px 40px rgba(255, 220, 150, 0.1);
+      animation: moon-glow 6s ease-in-out infinite alternate;
+    }
+
+    /* Craters */
+    .moon::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 62% 38%, rgba(150, 130, 90, 0.35) 0 9px, transparent 10px),
+        radial-gradient(circle at 38% 68%, rgba(150, 130, 90, 0.3) 0 6px, transparent 7px),
+        radial-gradient(circle at 72% 70%, rgba(150, 130, 90, 0.25) 0 4px, transparent 5px);
+    }
+
+    @keyframes moon-glow {
+      from { box-shadow: 0 0 35px 10px rgba(255, 240, 190, 0.25), 0 0 100px 30px rgba(255, 220, 150, 0.08); }
+      to   { box-shadow: 0 0 50px 16px rgba(255, 240, 190, 0.38), 0 0 140px 50px rgba(255, 220, 150, 0.14); }
+    }
+
+    /* Fog: each layer is two viewport-wide tiles, so sliding by -50% loops seamlessly */
+    .fog {
+      position: absolute;
+      left: 0;
+      width: 200%;
+      height: 45vh;
+      bottom: -6vh;
+      background:
+        radial-gradient(ellipse 30% 45% at 20% 60%, rgba(190, 190, 230, 0.11), transparent 70%),
+        radial-gradient(ellipse 35% 50% at 60% 70%, rgba(170, 170, 220, 0.09), transparent 70%),
+        radial-gradient(ellipse 25% 40% at 90% 55%, rgba(200, 200, 240, 0.1), transparent 70%);
+      background-size: 50% 100%;
+      background-repeat: repeat-x;
+      filter: blur(10px);
+      animation: fog-drift 60s linear infinite;
+    }
+
+    .fog-2 {
+      bottom: 12vh;
+      height: 35vh;
+      opacity: 0.7;
+      animation-duration: 95s;
+      animation-direction: reverse;
+    }
+
+    @keyframes fog-drift {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    /* Bats are spawned by JS now and then */
+    .bat {
+      position: absolute;
+      left: 0;
+      font-size: var(--size, 22px);
+      opacity: 0.85;
+      filter: drop-shadow(0 0 6px rgba(160, 32, 240, 0.6));
+      animation: bat-fly var(--dur, 11s) linear forwards;
+    }
+
+    .bat.rtl {
+      animation-direction: reverse;
+    }
+
+    .bat span {
+      display: inline-block;
+      animation: bat-flap 0.25s ease-in-out infinite alternate;
+    }
+
+    @keyframes bat-fly {
+      0%   { transform: translate(-10vw, 0); }
+      25%  { transform: translate(25vw, -25px); }
+      50%  { transform: translate(50vw, 18px); }
+      75%  { transform: translate(75vw, -15px); }
+      100% { transform: translate(110vw, 5px); }
+    }
+
+    @keyframes bat-flap {
+      from { transform: scaleX(1); }
+      to   { transform: scaleX(0.55); }
+    }
+
+    /* Lightning flash when a task is added */
+    #lightning {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      background: #e9e4ff;
+      opacity: 0;
+    }
+
+    #lightning.flash {
+      animation: lightning 0.7s ease-out;
+    }
+
+    @keyframes lightning {
+      0%   { opacity: 0; }
+      8%   { opacity: 0.6; }
+      16%  { opacity: 0.08; }
+      26%  { opacity: 0.4; }
+      45%  { opacity: 0; }
+      100% { opacity: 0; }
+    }
+
+    /* Soul that rises from a finished task and drifts into the graveyard */
+    .soul {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 22px;
+      height: 22px;
+      margin: -11px 0 0 -11px;
+      border-radius: 50%;
+      z-index: 50;
+      pointer-events: none;
+      background: radial-gradient(circle, #ffffff 0%, #c9f1ff 35%, rgba(120, 200, 255, 0.6) 60%, transparent 72%);
+      box-shadow: 0 0 18px 6px rgba(150, 220, 255, 0.55);
+    }
+
+    .soul::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 60%;
+      width: 10px;
+      height: 26px;
+      margin-left: -5px;
+      border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+      background: linear-gradient(rgba(180, 230, 255, 0.6), transparent);
+      filter: blur(2px);
+    }
+
+    /* Spooky message after Undo */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.5rem;
+      z-index: 60;
+      transform: translate(-50%, 20px);
+      padding: 0.6rem 1.2rem;
+      background: rgba(20, 10, 35, 0.92);
+      border: 1px solid var(--accent-purple);
+      border-radius: 8px;
+      color: #e6d4ff;
+      font-family: 'Creepster', cursive;
+      font-size: 1.1rem;
+      letter-spacing: 0.05em;
+      text-shadow: 0 0 8px rgba(160, 32, 240, 0.8);
+      box-shadow: 0 0 18px rgba(160, 32, 240, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* -------------------------------------------------------------------------
+       Header (Requirements 10.1, 10.2)
+       ------------------------------------------------------------------------- */
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 1.5rem 0 1rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+
+    header h1 {
+      font-family: 'Creepster', cursive;
+      font-size: 2.4rem;
+      color: var(--accent-orange);
+      text-shadow: 0 0 12px rgba(255, 102, 0, 0.5),
+                   0 0 24px rgba(160, 32, 240, 0.3);
+      letter-spacing: 0.04em;
+      animation: neon-flicker 7s linear infinite;
+    }
+
+    /* Old neon sign: mostly steady, with a few quick flickers */
+    @keyframes neon-flicker {
+      0%, 18%, 20.5%, 23%, 54%, 56%, 100% {
+        opacity: 1;
+        text-shadow: 0 0 12px rgba(255, 102, 0, 0.6), 0 0 28px rgba(160, 32, 240, 0.35);
+      }
+      19%, 22%, 55% {
+        opacity: 0.55;
+        text-shadow: none;
+      }
+    }
+
+    #mute-btn {
+      font-size: 0.9rem;
+      padding: 0.4rem 0.9rem;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #mute-btn:hover {
+      color: var(--text);
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 12px rgba(160, 32, 240, 0.55);
+    }
+
+    /* -------------------------------------------------------------------------
+       Add Form (Requirements 10.1, 10.4)
+       ------------------------------------------------------------------------- */
+
+    .add-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .add-form input[type="text"],
+    .add-form input[type="date"],
+    .add-form input[type="time"] {
+      flex: 1;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border-color 0.2s ease;
+    }
+
+    .add-form input[type="text"]::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Style the native date input's calendar icon to be visible on dark bg */
+    .add-form input[type="date"]::-webkit-calendar-picker-indicator,
+    .add-form input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.6);
+      cursor: pointer;
+    }
+
+    .add-form input[type="text"]:hover,
+    .add-form input[type="date"]:hover,
+    .add-form input[type="time"]:hover {
+      border-color: var(--accent-purple);
+    }
+
+    .add-form button[type="submit"] {
+      padding: 0.55rem 1.2rem;
+      background: var(--accent-purple);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: 'Creepster', cursive;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
+    }
+
+    .add-form button[type="submit"]:hover {
+      background: #b535ff;
+      box-shadow: 0 0 14px rgba(160, 32, 240, 0.8), 0 0 28px rgba(255, 102, 0, 0.35);
+    }
+
+    .add-form button[type="submit"]:active {
+      transform: scale(0.97);
+    }
+
+    .validation-msg {
+      flex-basis: 100%;
+      font-size: 0.82rem;
+      color: var(--accent-orange);
+      min-height: 1.1em;
+    }
+
+    /* -------------------------------------------------------------------------
+       Task List container
+       ------------------------------------------------------------------------- */
+
+    #task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* -------------------------------------------------------------------------
+       Undo Bar (Requirement 10.1)
+       ------------------------------------------------------------------------- */
+
+    .undo-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 2rem;
+    }
+
+    #undo-btn {
+      padding: 0.45rem 1rem;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #undo-btn:not(:disabled):hover {
+      color: var(--text);
+      border-color: var(--accent-orange);
+      box-shadow: 0 0 12px rgba(255, 102, 0, 0.5);
+    }
+
+    #undo-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* -------------------------------------------------------------------------
+       Graveyard heading
+       ------------------------------------------------------------------------- */
+
+    #graveyard h2 {
+      font-family: 'Creepster', cursive;
+      font-size: 1.6rem;
+      color: var(--accent-purple);
+      text-shadow: 0 0 10px rgba(160, 32, 240, 0.4);
+      margin-bottom: 0.75rem;
+      grid-column: 1 / -1;
+    }
+
+    /* -------------------------------------------------------------------------
+       Inline Edit Form (Requirements 3.1, 3.2, 3.3, 3.6)
+       ------------------------------------------------------------------------- */
+
+    .edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: 100%;
+    }
+
+    .edit-form input[type="text"],
+    .edit-form input[type="date"],
+    .edit-form input[type="time"] {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--accent-purple);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    .edit-form input[type="text"]::placeholder {
+      color: var(--text-muted);
+    }
+
+    .edit-form input[type="date"]::-webkit-calendar-picker-indicator,
+    .edit-form input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.6);
+      cursor: pointer;
+    }
+
+    .edit-form .edit-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .edit-form .edit-save-btn {
+      padding: 0.4rem 0.9rem;
+      background: var(--accent-purple);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: 'Creepster', cursive;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .edit-form .edit-save-btn:hover {
+      background: #b535ff;
+    }
+
+    .edit-form .edit-cancel-btn {
+      padding: 0.4rem 0.9rem;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .edit-form .edit-cancel-btn:hover {
+      color: var(--text);
+      border-color: var(--accent-orange);
+    }
+
+    .edit-validation-msg {
+      font-size: 0.82rem;
+      color: var(--accent-orange);
+      display: none;
+    }
+
+    /* -------------------------------------------------------------------------
+       Focus Indicators — visible outline on all interactive elements (Req 10.5)
+       ------------------------------------------------------------------------- */
+
+    :focus-visible {
+      outline: 2px solid var(--accent-purple);
+      outline-offset: 3px;
+    }
+
+    /* Remove default outline only when :focus-visible is supported */
+    :focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    /* Explicit fallback for browsers without :focus-visible support */
+    button:focus,
+    input:focus,
+    [tabindex]:focus {
+      outline: 2px solid var(--accent-purple);
+      outline-offset: 3px;
+    }
+
+    /* -------------------------------------------------------------------------
+       Card Entry / Exit Animations (Requirement 10.3)
+       ------------------------------------------------------------------------- */
+
+    @keyframes card-enter {
+      from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes card-exit {
+      from {
+        opacity: 1;
+        transform: scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: scale(0.95);
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       Ghost Level Keyframes
+       ------------------------------------------------------------------------- */
+
+    @keyframes ghost-float-1 {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-6px); }
+    }
+
+    @keyframes ghost-float-2 {
+      0%, 100% { transform: translateY(0) rotate(-0.5deg); }
+      50%       { transform: translateY(-12px) rotate(0.5deg); }
+    }
+
+    @keyframes ghost-float-3 {
+      0%   { transform: translateY(0) rotate(0deg); }
+      25%  { transform: translateY(-18px) rotate(-1deg); }
+      75%  { transform: translateY(-8px) rotate(1deg); }
+      100% { transform: translateY(0) rotate(0deg); }
+    }
+
+    @keyframes ghost-flicker {
+      0%, 100% { opacity: 1; }
+      45%       { opacity: 0.85; }
+      50%       { opacity: 0.6; }
+      55%       { opacity: 0.9; }
+    }
+
+    /* -------------------------------------------------------------------------
+       Ghost Level Classes (Requirements 2.5, 2.6, 2.7)
+       ------------------------------------------------------------------------- */
+
+    /* Level 1 — subtle: soft purple glow, slow float, 4 s cycle */
+    .ghost-level-1 {
+      animation: ghost-float-1 4s ease-in-out infinite;
+      box-shadow: 0 0 10px 2px rgba(160, 32, 240, 0.4);
+      border-color: rgba(160, 32, 240, 0.5);
+    }
+
+    /* Level 2 — moderate: purple-orange glow, faster float, 3 s cycle */
+    .ghost-level-2 {
+      animation: ghost-float-2 3s ease-in-out infinite;
+      box-shadow: 0 0 18px 4px rgba(200, 60, 255, 0.5),
+                  0 0 10px 2px rgba(255, 100, 0, 0.3);
+      border-color: rgba(200, 60, 255, 0.6);
+    }
+
+    /* Level 3 — dramatic: flickering glow, fast float, ghost emoji overlay */
+    .ghost-level-3 {
+      animation: ghost-float-3 2.5s ease-in-out infinite,
+                 ghost-flicker 1.8s ease-in-out infinite;
+      box-shadow: 0 0 28px 8px rgba(255, 80, 255, 0.6),
+                  0 0 14px 4px rgba(255, 80, 0, 0.5);
+      border-color: rgba(255, 80, 255, 0.8);
+    }
+
+    /* Ghost emoji absolutely positioned relative to the task card */
+    .ghost-level-3::after {
+      content: '👻';
+      position: absolute;
+      top: -14px;
+      right: -6px;
+      font-size: 1.4rem;
+      pointer-events: none;
+    }
+
+    /* -------------------------------------------------------------------------
+       Task Card (Requirements 2.1–2.4, 2.5–2.7)
+       ------------------------------------------------------------------------- */
+
+    .task-card {
+      position: relative; /* required for .ghost-level-3::after */
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      animation: card-enter 0.25s ease both;
+    }
+
+    /* Task card inner layout */
+    .task-info {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .task-title {
+      font-size: 0.95rem;
+      font-weight: 500;
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .task-due {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .task-countdown {
+      color: #b9a6d9;
+    }
+
+    .task-countdown.is-overdue {
+      color: var(--accent-orange);
+      font-weight: 600;
+    }
+
+    /* -------------------------------------------------------------------------
+       Candle on each task (blue flame when the task has become a ghost)
+       ------------------------------------------------------------------------- */
+
+    .candle {
+      position: relative;
+      flex: 0 0 10px;
+      width: 10px;
+      height: 24px;
+      margin: 14px 0.3rem 0 0.1rem;
+      border-radius: 3px 3px 2px 2px;
+      background: linear-gradient(90deg, #cfc4aa, #f3ecdc 50%, #bfb499);
+    }
+
+    /* Wick */
+    .candle::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 4px;
+      width: 2px;
+      height: 5px;
+      background: #2a2a2a;
+    }
+
+    .candle .flame {
+      position: absolute;
+      left: 1px;
+      top: -17px;
+      width: 8px;
+      height: 14px;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      transform-origin: 50% 100%;
+      background: radial-gradient(ellipse at 50% 70%, #fff6c2 0%, #ffb627 45%, #ff6600 75%, transparent 80%);
+      box-shadow: 0 0 10px 3px rgba(255, 140, 0, 0.5);
+      animation: flame-flicker 0.9s ease-in-out infinite alternate;
+    }
+
+    .task-card.ghost-level-1 .flame,
+    .task-card.ghost-level-2 .flame,
+    .task-card.ghost-level-3 .flame {
+      background: radial-gradient(ellipse at 50% 70%, #effcff 0%, #6fd3ff 45%, #2b6cff 75%, transparent 80%);
+      box-shadow: 0 0 12px 4px rgba(80, 160, 255, 0.6);
+    }
+
+    @keyframes flame-flicker {
+      0%   { transform: scale(1, 1) rotate(-2deg); }
+      30%  { transform: scale(0.92, 1.08) rotate(2deg); }
+      60%  { transform: scale(1.05, 0.94) rotate(-1deg); }
+      100% { transform: scale(0.97, 1.05) rotate(3deg); }
+    }
+
+    /* -------------------------------------------------------------------------
+       Empty task list: a sleepy ghost
+       ------------------------------------------------------------------------- */
+
+    .empty-haunt {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .sleepy-ghost {
+      position: relative;
+      display: inline-block;
+      font-size: 3rem;
+      filter: drop-shadow(0 0 10px rgba(200, 200, 255, 0.45));
+      animation: ghost-float-1 4s ease-in-out infinite;
+    }
+
+    .sleepy-ghost .zzz {
+      position: absolute;
+      top: -6px;
+      right: -26px;
+      font-size: 0.9rem;
+      color: #b9a6d9;
+      font-family: 'Creepster', cursive;
+      animation: zzz 3s ease-in-out infinite;
+    }
+
+    @keyframes zzz {
+      0%   { opacity: 0; transform: translate(0, 6px); }
+      40%  { opacity: 1; }
+      100% { opacity: 0; transform: translate(8px, -14px); }
+    }
+
+    .empty-haunt p {
+      margin-top: 0.5rem;
+      font-style: italic;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .task-actions button {
+      padding: 0.3rem 0.7rem;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .task-actions button:hover {
+      color: var(--text);
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 10px rgba(160, 32, 240, 0.55);
+    }
+
+    .task-actions button[data-action="complete"]:hover {
+      border-color: var(--accent-orange);
+      box-shadow: 0 0 10px rgba(255, 102, 0, 0.55);
+    }
+
+    /* Narrow viewports: stack card contents vertically */
+    @media (max-width: 359px) {
+      .task-card {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .task-actions {
+        width: 100%;
+      }
+
+      .candle {
+        display: none;
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       Graveyard Section (Requirements 6.1, 6.3, 6.4)
+       ------------------------------------------------------------------------- */
+
+    #graveyard {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    /* Placeholder shown when graveyard is empty (Requirement 6.3) */
+    .graveyard-empty {
+      color: var(--text-muted);
+      text-align: center;
+      font-style: italic;
+      padding: 2rem;
+      grid-column: 1 / -1; /* span all columns */
+    }
+
+    /* -------------------------------------------------------------------------
+       Tombstone Card (Requirements 6.2, 6.4)
+       ------------------------------------------------------------------------- */
+
+    .tombstone-card {
+      --tilt: 0deg;
+      position: relative;
+      margin-bottom: 10px; /* room for the grass */
+      padding: 1.5rem 1rem 1.3rem;
+      text-align: center;
+      color: #e2e2ea;
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+      border: 1px solid #23232b;
+      border-radius: 48% 48% 6px 6px / 38% 38% 6px 6px;
+      /* Speckled grey stone */
+      background:
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.07) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 70% 60%, rgba(0, 0, 0, 0.28) 0 2px, transparent 3px),
+        radial-gradient(circle at 45% 85%, rgba(255, 255, 255, 0.05) 0 1.5px, transparent 2.5px),
+        linear-gradient(160deg, #6e6e7c 0%, #4c4c58 45%, #34343e 100%);
+      background-size: 38px 38px, 53px 53px, 31px 31px, 100% 100%;
+      box-shadow: inset 0 -8px 14px rgba(0, 0, 0, 0.45),
+                  inset 0 6px 10px rgba(255, 255, 255, 0.06),
+                  0 8px 16px rgba(0, 0, 0, 0.55);
+      transform-origin: 50% 100%;
+      transform: rotate(var(--tilt));
+      transition: opacity 0.3s ease;
+    }
+
+    /* Tuft of grass at the base */
+    .tombstone-card::after {
+      content: '';
+      position: absolute;
+      left: -10px;
+      right: -10px;
+      bottom: -10px;
+      height: 16px;
+      background: linear-gradient(#3a7a32, #173f15);
+      clip-path: polygon(0 100%, 0 45%, 4% 5%, 8% 50%, 12% 15%, 16% 55%, 20% 0, 24% 50%, 28% 20%, 32% 55%, 36% 5%, 40% 45%, 44% 15%, 48% 55%, 52% 0, 56% 50%, 60% 20%, 64% 55%, 68% 5%, 72% 45%, 76% 15%, 80% 55%, 84% 0, 88% 50%, 92% 20%, 96% 55%, 100% 25%, 100% 100%);
+    }
+
+    .tombstone-card .tombstone-rip {
+      font-family: 'Creepster', cursive;
+      font-size: 1.1rem;
+      letter-spacing: 0.15em;
+      color: #c9c9d4;
+      margin-bottom: 0.3rem;
+    }
+
+    .tombstone-card .tombstone-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      word-break: break-word;
+      margin-bottom: 0.4rem;
+    }
+
+    .tombstone-card .tombstone-date {
+      font-size: 0.75rem;
+      font-style: italic;
+      color: #b8b8c4;
+    }
+
+    /* The newest grave rises out of the ground after the soul lands */
+    .tombstone-card.tombstone-rise {
+      animation: tomb-rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.9s both;
+    }
+
+    @keyframes tomb-rise {
+      from { opacity: 0; transform: translateY(40px) rotate(var(--tilt)) scaleY(0.6); }
+      to   { opacity: 1; transform: translateY(0) rotate(var(--tilt)) scaleY(1); }
+    }
+
+    /* -------------------------------------------------------------------------
+       Responsive Media Queries (Requirement 10.4)
+       ------------------------------------------------------------------------- */
+
+    /* < 480 px — single-column layout; form stacks vertically */
+    @media (max-width: 479px) {
+      header h1 {
+        font-size: 1.9rem;
+      }
+
+      .moon {
+        width: 70px;
+        height: 70px;
+        top: auto;
+        bottom: 22vh;
+        right: -18px;
+        opacity: 0.6;
+      }
+
+      .add-form {
+        flex-direction: column;
+      }
+
+      #graveyard {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ≥ 480 px — form becomes a flex row; graveyard goes 2-column */
+    @media (min-width: 480px) {
+      .add-form {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+
+      .add-form input[type="text"] {
+        min-width: 0;
+        flex: 1 1 200px;
+      }
+
+      .add-form input[type="date"],
+      .add-form input[type="time"] {
+        flex: 0 0 auto;
+      }
+
+      .add-form button[type="submit"] {
+        flex: 0 0 auto;
+      }
+
+      #graveyard {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* ≥ 680 px — container is already max-width centred; nothing extra needed */
+
+    /* -------------------------------------------------------------------------
+       Reduced motion: switch off the big animations for people who ask for it
+       ------------------------------------------------------------------------- */
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+
+      .fog,
+      .bat,
+      .soul,
+      #lightning {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Spooky background (decoration only) -->
+  <div id="spooky-bg" aria-hidden="true">
+    <div class="moon"></div>
+    <div class="fog"></div>
+    <div class="fog fog-2"></div>
+  </div>
+  <div id="lightning" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-container">
+
+  <header>
+    <h1>Haunted To-Do</h1>
+    <button id="mute-btn" type="button">🔊 Mute</button>
+  </header>
+
+  <form class="add-form">
+    <input type="text" name="task-title" placeholder="New task title…" autocomplete="off" />
+    <input type="date" name="task-due" aria-label="Due date (optional)" title="Due date (optional)" />
+    <input type="time" name="task-time" aria-label="Due time (optional)" title="Due time (optional)" />
+    <button type="submit">Add Task</button>
+    <span class="validation-msg" aria-live="polite"></span>
+  </form>
+
+  <div id="task-list"></div>
+
+  <div class="undo-bar">
+    <button id="undo-btn" type="button" disabled>↩ Undo</button>
+  </div>
+
+  <section id="graveyard">
+    <h2>⚰️ Graveyard</h2>
+  </section>
+
+  </div><!-- /.app-container -->
+
+  <script type="module">
+
+    /**
+     * @typedef {Object} Task
+     * @property {string}      id          - Unique identifier (crypto.randomUUID() or Date.now() fallback)
+     * @property {string}      title       - Non-empty task title (trimmed)
+     * @property {string|null} dueDate     - "YYYY-MM-DD" (date only), "YYYY-MM-DDTHH:MM" (date + time), or null
+     * @property {boolean}     completed   - Whether the task has been laid to rest
+     * @property {string|null} completedAt - ISO 8601 date string when completed, else null
+     * @property {string}      createdAt   - ISO 8601 datetime from new Date().toISOString()
+     */
+
+    // ---------------------------------------------------------------------------
+    // LocalStorageManager
+    // Handles serialisation and deserialisation of the task list and mute state.
+    // All methods catch storage errors silently, logging console.warn, so the
+    // app remains functional in private-browsing mode or when the quota is full.
+    // ---------------------------------------------------------------------------
+    const LocalStorageManager = {
+      STORAGE_KEY: 'haunted-todo-tasks',
+      MUTE_KEY:    'haunted-todo-muted',
+
+      /**
+       * Serialise the task array and write it to localStorage.
+       * @param {Task[]} tasks
+       */
+      save(tasks) {
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(tasks));
+        } catch (err) {
+          console.warn('[LocalStorageManager] save failed:', err);
+        }
+      },
+
+      /**
+       * Read and deserialise the task array from localStorage.
+       * Returns an empty array if the key is missing, the JSON is malformed,
+       * or storage is unavailable.
+       * @returns {Task[]}
+       */
+      load() {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_KEY);
+          if (raw === null) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) {
+            console.warn('[LocalStorageManager] load: stored value is not an array');
+            return [];
+          }
+          return parsed;
+        } catch (err) {
+          console.warn('[LocalStorageManager] load failed:', err);
+          return [];
+        }
+      },
+
+      /**
+       * Persist the mute preference to localStorage.
+       * @param {boolean} muted
+       */
+      saveMute(muted) {
+        try {
+          localStorage.setItem(this.MUTE_KEY, JSON.stringify(muted));
+        } catch (err) {
+          console.warn('[LocalStorageManager] saveMute failed:', err);
+        }
+      },
+
+      /**
+       * Read the mute preference from localStorage.
+       * Returns false if the key is missing, the value is not a boolean, or
+       * storage is unavailable.
+       * @returns {boolean}
+       */
+      loadMute() {
+        try {
+          const raw = localStorage.getItem(this.MUTE_KEY);
+          if (raw === null) return false;
+          const parsed = JSON.parse(raw);
+          if (typeof parsed !== 'boolean') {
+            console.warn('[LocalStorageManager] loadMute: stored value is not a boolean');
+            return false;
+          }
+          return parsed;
+        } catch (err) {
+          console.warn('[LocalStorageManager] loadMute failed:', err);
+          return false;
+        }
+      },
+    };
+
+    // ---------------------------------------------------------------------------
+    // UndoStack
+    // A LIFO stack of Actions held in memory via a closure array.
+    // The stack is never persisted — it resets on page reload.
+    // ---------------------------------------------------------------------------
+    const UndoStack = (() => {
+      /** @type {Array<{type: string, task: Object, index: number|null}>} */
+      const _stack = [];
+
+      return {
+        /**
+         * Append an Action to the top of the stack.
+         * @param {{type: string, task: Object, index: number|null}} action
+         */
+        push(action) {
+          _stack.push(action);
+        },
+
+        /**
+         * Remove and return the top Action from the stack.
+         * Returns null if the stack is empty.
+         * @returns {{type: string, task: Object, index: number|null}|null}
+         */
+        pop() {
+          if (_stack.length === 0) return null;
+          return _stack.pop();
+        },
+
+        /**
+         * Return the top Action without removing it.
+         * Returns null if the stack is empty.
+         * @returns {{type: string, task: Object, index: number|null}|null}
+         */
+        peek() {
+          if (_stack.length === 0) return null;
+          return _stack[_stack.length - 1];
+        },
+
+        /**
+         * Return true when the stack has no Actions.
+         * @returns {boolean}
+         */
+        isEmpty() {
+          return _stack.length === 0;
+        },
+
+        /**
+         * Return the number of Actions currently on the stack.
+         * @returns {number}
+         */
+        size() {
+          return _stack.length;
+        },
+      };
+    })();
+
+    // ---------------------------------------------------------------------------
+    // Date / time helpers
+    // A due value is either "YYYY-MM-DD" (date only, old format) or
+    // "YYYY-MM-DDTHH:MM" (date + time). Date-only tasks become overdue when the
+    // day ends; tasks with a time become overdue the minute that time passes.
+    // ---------------------------------------------------------------------------
+
+    /** Today's date in the user's own time zone, as "YYYY-MM-DD". */
+    function localISODate(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const TimeUtil = {
+      hasTime(due) {
+        return typeof due === 'string' && due.includes('T');
+      },
+
+      /** Parse a due value as local time. Returns null if missing or invalid. */
+      parse(due) {
+        if (!due) return null;
+        const d = TimeUtil.hasTime(due) ? new Date(due) : new Date(due + 'T00:00:00');
+        return isNaN(d.getTime()) ? null : d;
+      },
+
+      /** The moment the task counts as overdue. */
+      overdueStart(due) {
+        const d = TimeUtil.parse(due);
+        if (!d) return null;
+        if (!TimeUtil.hasTime(due)) d.setDate(d.getDate() + 1); // end of that day
+        return d;
+      },
+
+      /** e.g. "Sun, 29 Nov, 5:00 PM" or "Sun, 29 Nov" */
+      formatDue(due) {
+        const d = TimeUtil.parse(due);
+        if (!d) return String(due);
+        const datePart = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+        if (!TimeUtil.hasTime(due)) return datePart;
+        return datePart + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      },
+
+      /** 90 minutes -> "1h 30m" */
+      humanize(ms) {
+        const mins = Math.floor(ms / 60000);
+        if (mins < 1) return 'under a minute';
+        if (mins < 60) return `${mins}m`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) {
+          const m = mins % 60;
+          return m ? `${hrs}h ${m}m` : `${hrs}h`;
+        }
+        const days = Math.floor(hrs / 24);
+        const h = hrs % 24;
+        return h ? `${days}d ${h}h` : `${days}d`;
+      },
+
+      /** { text: "in 2h 15m" | "3h overdue", overdue: boolean } */
+      relative(due) {
+        const start = TimeUtil.overdueStart(due);
+        if (!start) return { text: '', overdue: false };
+        const diff = start.getTime() - Date.now();
+        return diff > 0
+          ? { text: 'in ' + TimeUtil.humanize(diff), overdue: false }
+          : { text: TimeUtil.humanize(-diff) + ' overdue', overdue: true };
+      },
+
+      /** Split a due value into [date, time] for the form inputs. */
+      split(due) {
+        if (!due) return ['', ''];
+        if (TimeUtil.hasTime(due)) {
+          const [d, t] = due.split('T');
+          return [d, t.slice(0, 5)];
+        }
+        return [due, ''];
+      },
+
+      /** Build a due value from the date and time inputs (time alone means today). */
+      combine(dateVal, timeVal) {
+        if (!dateVal && !timeVal) return null;
+        const d = dateVal || localISODate();
+        return timeVal ? `${d}T${timeVal}` : d;
+      },
+    };
+
+    // ---------------------------------------------------------------------------
+    // TaskManager
+    // Responsible for creating, completing, deleting, and querying tasks.
+    // Delegates persistence to LocalStorageManager and undo history to UndoStack.
+    // ---------------------------------------------------------------------------
+    const TaskManager = {
+      /**
+       * The live task array. App.init() should point this at App.state.tasks
+       * so that all TaskManager methods operate on the single source of truth.
+       * @type {Task[]}
+       */
+      tasks: [],
+
+      /**
+       * Create a new Task object.
+       * Trims the title and throws if the result is empty.
+       * @param {string}      title   - Raw task title from the user.
+       * @param {string|null} dueDate - ISO 8601 date "YYYY-MM-DD", or null.
+       * @returns {Task}
+       */
+      createTask(title, dueDate) {
+        const trimmed = title.trim();
+        if (trimmed === '') throw new Error('empty title');
+
+        const id =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : String(Date.now()) + String(Math.random());
+
+        return {
+          id,
+          title: trimmed,
+          dueDate: dueDate ?? null,
+          completed: false,
+          completedAt: null,
+          createdAt: new Date().toISOString(),
+        };
+      },
+
+      /**
+       * Edit the title and/or due date of an existing, non-completed task.
+       *
+       * Guards:
+       *  - If no task with the given id exists, logs a warning and returns undefined.
+       *  - If the task is already completed, logs a warning and returns undefined.
+       *  - If the trimmed title is empty, throws Error('empty title').
+       *
+       * @param {string}      id      - Id of the task to edit.
+       * @param {string}      title   - New title (will be trimmed).
+       * @param {string|null} dueDate - New due date ("YYYY-MM-DD") or null.
+       * @returns {Task|undefined}    - The updated task, or undefined when guarded.
+       */
+      editTask(id, title, dueDate) {
+        const task = this.tasks.find(t => t.id === id);
+
+        if (!task) {
+          console.warn('[TaskManager] editTask: task not found:', id);
+          return;
+        }
+
+        if (task.completed) {
+          console.warn('[TaskManager] editTask: cannot edit a completed task:', id);
+          return;
+        }
+
+        const trimmed = title.trim();
+        if (trimmed === '') throw new Error('empty title');
+
+        task.title   = trimmed;
+        task.dueDate = dueDate ?? null;
+
+        return task;
+      },
+
+      /**
+       * Remove a task from the array by id.
+       *
+       * Guard: if no task with the given id exists, logs a warning and returns null.
+       *
+       * @param {string} id - Id of the task to delete.
+       * @returns {{ task: Task, index: number }|null}
+       *   An object containing the removed task and its former index (for undo),
+       *   or null when the task was not found.
+       */
+      deleteTask(id) {
+        const index = this.tasks.findIndex(t => t.id === id);
+
+        if (index === -1) {
+          console.warn('[TaskManager] deleteTask: task not found:', id);
+          return null;
+        }
+
+        const [task] = this.tasks.splice(index, 1);
+        return { task, index };
+      },
+
+      /**
+       * Mark a task as completed and record today's date.
+       *
+       * Guards:
+       *  - If no task with the given id exists, logs a warning and returns null.
+       *  - If the task is already completed, logs a warning and returns null.
+       *
+       * Sets task.completed = true and task.completedAt to today's ISO date
+       * string ("YYYY-MM-DD").
+       *
+       * @param {string} id - Id of the task to complete.
+       * @returns {Task|null} The updated task, or null when guarded.
+       */
+      completeTask(id) {
+        const task = this.tasks.find(t => t.id === id);
+
+        if (!task) {
+          console.warn('Task not found: ' + id);
+          return null;
+        }
+
+        if (task.completed === true) {
+          console.warn('Task already completed: ' + id);
+          return null;
+        }
+
+        task.completed   = true;
+        task.completedAt = localISODate(); // local date, so late-night finishes don't show yesterday
+
+        return task;
+      },
+
+      /**
+       * Compute the ghost level (0–3) from how long a task has been overdue.
+       *
+       *  - 0  : not overdue, or no due date
+       *  - 1  : overdue for less than 2 days
+       *  - 2  : overdue for 2–6 days
+       *  - 3  : overdue for 6+ days
+       *
+       * Date-only tasks count as overdue from the end of their due day (same as
+       * before); tasks with a time count as overdue the minute it passes.
+       *
+       * @param {string|null} dueDate
+       * @returns {0|1|2|3}
+       */
+      computeGhostLevel(dueDate) {
+        const start = TimeUtil.overdueStart(dueDate);
+        if (!start) return 0;
+
+        const msOverdue = Date.now() - start.getTime();
+        if (msOverdue <= 0) return 0;
+
+        const days = msOverdue / (1000 * 60 * 60 * 24);
+        if (days < 2) return 1;
+        if (days < 6) return 2;
+        return 3;
+      },
+    };
+
+    // ---------------------------------------------------------------------------
+    // SoundManager
+    // Synthesises and plays a spooky completion sound using the Web Audio API.
+    // AudioContext is lazily initialised on the first play() call to satisfy
+    // browser autoplay policy (requires a user gesture before audio context
+    // creation). All methods are safe to call when AudioContext is unavailable.
+    // ---------------------------------------------------------------------------
+    const SoundManager = (() => {
+      /** @type {AudioContext|null} */
+      let _ctx    = null;
+      let _muted  = false;
+
+      /**
+       * Synthesise and play the spooky completion sound through the given context.
+       * Signal graph:
+       *   sine osc (220→110 Hz) → gain (ADSR) → lowpass filter → destination
+       *   sawtooth osc (440→220 Hz) → gain (0.07) → destination
+       * @param {AudioContext} ctx
+       */
+      function playSpookySound(ctx) {
+        const now = ctx.currentTime;
+
+        // Primary oscillator — smooth, eerie base tone
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.8);
+
+        // Envelope — near-instant attack, slow decay to silence
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0, now);
+        env.gain.linearRampToValueAtTime(0.5, now + 0.02);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+
+        // Lowpass filter — removes harsh high frequencies; Q adds slight resonance
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 600;
+        filter.Q.value = 5;
+
+        osc.connect(env);
+        env.connect(filter);
+        filter.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.85);
+
+        // Texture oscillator — adds harmonics and a raspy, ghostly quality
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(440, now);
+        osc2.frequency.exponentialRampToValueAtTime(220, now + 0.8);
+
+        const texGain = ctx.createGain();
+        texGain.gain.value = 0.07;
+
+        osc2.connect(texGain);
+        texGain.connect(ctx.destination);
+        osc2.start(now);
+        osc2.stop(now + 0.85);
+      }
+
+      return {
+        /**
+         * Play the spooky completion sound.
+         * - Lazily creates AudioContext on first call (requires prior user gesture).
+         * - Returns immediately without throwing if AudioContext is unavailable or
+         *   if the manager is muted.
+         */
+        play() {
+          if (_muted) return;
+
+          if (typeof window.AudioContext === 'undefined') return;
+
+          if (!_ctx) {
+            try {
+              _ctx = new window.AudioContext();
+            } catch (err) {
+              console.warn('[SoundManager] AudioContext creation failed:', err);
+              return;
+            }
+          }
+
+          try {
+            playSpookySound(_ctx);
+          } catch (err) {
+            console.warn('[SoundManager] playSpookySound failed:', err);
+          }
+        },
+
+        /**
+         * Toggle between muted and unmuted states.
+         * @returns {boolean} The new mute state.
+         */
+        toggleMute() {
+          _muted = !_muted;
+          return _muted;
+        },
+
+        /**
+         * Return the current mute state.
+         * @returns {boolean}
+         */
+        isMuted() {
+          return _muted;
+        },
+
+        /**
+         * Set the mute state explicitly.
+         * @param {boolean} bool
+         */
+        setMuted(bool) {
+          _muted = bool;
+        },
+      };
+    })();
+
+    // ---------------------------------------------------------------------------
+    // Escape helper — prevents XSS when inserting user text via innerHTML.
+    // ---------------------------------------------------------------------------
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /** A small, stable tilt (-2.7° to 2.7°) per grave, so it doesn't wobble on re-render. */
+    function tiltFor(id) {
+      let h = 0;
+      for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0;
+      return ((Math.abs(h) % 7) - 3) * 0.9;
+    }
+
+    // ---------------------------------------------------------------------------
+    // Effects
+    // Decoration only: bats, lightning, the rising soul and the undo message.
+    // Everything is skipped for users who prefer reduced motion.
+    // ---------------------------------------------------------------------------
+    const Effects = {
+      reduced: typeof window.matchMedia === 'function' &&
+               window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+
+      _toastTimer: null,
+
+      /** Quick white flash, like lightning. */
+      lightning() {
+        if (Effects.reduced) return;
+        const el = document.getElementById('lightning');
+        if (!el) return;
+        el.classList.remove('flash');
+        void el.offsetWidth; // restart the animation
+        el.classList.add('flash');
+      },
+
+      /**
+       * A glowing soul floats up from the finished task's card and drifts down
+       * into the graveyard.
+       * @param {DOMRect|null} fromRect - where the card was before it was removed
+       */
+      soul(fromRect) {
+        if (Effects.reduced || !fromRect || typeof Element.prototype.animate !== 'function') return;
+
+        const target = document.querySelector('#graveyard h2');
+        const tr = target ? target.getBoundingClientRect() : null;
+
+        const x0 = fromRect.left + fromRect.width / 2;
+        const y0 = fromRect.top + fromRect.height / 2;
+        const x1 = tr ? tr.left + tr.width / 2 : x0;
+        const y1 = tr ? tr.bottom + 40 : y0 - 200;
+        const peak = Math.min(y0, y1) - 90;
+
+        const soul = document.createElement('div');
+        soul.className = 'soul';
+        document.body.appendChild(soul);
+
+        const anim = soul.animate([
+          { transform: `translate(${x0}px, ${y0}px) scale(0.4)`, opacity: 0 },
+          { transform: `translate(${x0}px, ${y0 - 50}px) scale(1)`, opacity: 1, offset: 0.2 },
+          { transform: `translate(${(x0 + x1) / 2}px, ${peak}px) scale(1.1)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${x1}px, ${y1}px) scale(0.5)`, opacity: 0 },
+        ], { duration: 1200, easing: 'ease-in-out' });
+
+        anim.onfinish = () => soul.remove();
+        anim.oncancel = () => soul.remove();
+      },
+
+      /** Show a short spooky message near the bottom of the screen. */
+      toast(message) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(Effects._toastTimer);
+        Effects._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      },
+
+      /** Send a bat (sometimes two) across the sky every so often. */
+      startBats() {
+        if (Effects.reduced) return;
+
+        const spawn = () => {
+          const bg = document.getElementById('spooky-bg');
+          if (bg && !document.hidden) {
+            const count = Math.random() < 0.3 ? 2 : 1;
+            for (let i = 0; i < count; i++) {
+              const bat = document.createElement('div');
+              bat.className = 'bat' + (Math.random() < 0.5 ? ' rtl' : '');
+              bat.style.top = (4 + Math.random() * 35) + 'vh';
+              bat.style.setProperty('--size', (16 + Math.random() * 14) + 'px');
+              bat.style.setProperty('--dur', (9 + Math.random() * 6) + 's');
+              bat.style.animationDelay = (i * 0.6) + 's';
+              bat.innerHTML = '<span>🦇</span>';
+              bat.addEventListener('animationend', (e) => {
+                if (e.target === bat) bat.remove();
+              });
+              bg.appendChild(bat);
+            }
+          }
+          setTimeout(spawn, 7000 + Math.random() * 9000);
+        };
+
+        setTimeout(spawn, 2500);
+      },
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer
+    // Pure DOM-manipulation functions that re-render UI elements from state.
+    // Each function is a pure transformation from state to DOM with no internal
+    // state.
+    // ---------------------------------------------------------------------------
+    const Renderer = {
+      /**
+       * Rebuild the #task-list element from the active (non-completed) tasks.
+       *
+       * For each active task:
+       *  - Calls TaskManager.computeGhostLevel to determine overdue severity.
+       *  - Applies ghost-level-1 / ghost-level-2 / ghost-level-3 when level > 0.
+       *  - Renders the title, optional due date, and edit/delete/complete controls.
+       *  - Uses data-action and data-id attributes for event delegation.
+       *
+       * Requirements: 2.1, 2.2, 2.3, 2.4
+       *
+       * @param {Task[]} tasks - Full task array (active + completed).
+       */
+      renderTaskList(tasks) {
+        const listEl = document.getElementById('task-list');
+        if (!listEl) return;
+
+        const active = tasks.filter(t => !t.completed);
+
+        if (active.length === 0) {
+          listEl.innerHTML = [
+            '<div class="empty-haunt">',
+            '  <div class="sleepy-ghost" aria-hidden="true">👻<span class="zzz">z z z</span></div>',
+            '  <p>No haunts yet… the spirits are resting.</p>',
+            '</div>',
+          ].join('\n');
+          return;
+        }
+
+        listEl.innerHTML = active.map(task => {
+          const level = TaskManager.computeGhostLevel(task.dueDate);
+          const ghostClass = level > 0 ? ` ghost-level-${level}` : '';
+
+          // Render inline edit form when this task is being edited (Requirement 3.1)
+          if (App.state.editingTaskId === task.id) {
+            const safeId    = escapeHTML(task.id);
+            const safeTitle = escapeHTML(task.title);
+            const [dPart, tPart] = TimeUtil.split(task.dueDate);
+            const safeDue   = escapeHTML(dPart);
+            const safeTime  = escapeHTML(tPart);
+            return [
+              `<div class="task-card${ghostClass}" data-id="${safeId}">`,
+              `  <form class="edit-form" data-id="${safeId}">`,
+              `    <input type="text"  class="edit-title-input" value="${safeTitle}" placeholder="Task title…" autocomplete="off" />`,
+              `    <input type="date"  class="edit-due-input"   value="${safeDue}" aria-label="Due date (optional)" />`,
+              `    <input type="time"  class="edit-time-input"  value="${safeTime}" aria-label="Due time (optional)" />`,
+              `    <div class="edit-actions">`,
+              `      <button type="submit" class="edit-save-btn"   data-action="save-edit"   data-id="${safeId}">💾 Save</button>`,
+              `      <button type="button" class="edit-cancel-btn" data-action="cancel-edit" data-id="${safeId}">✖ Cancel</button>`,
+              `    </div>`,
+              `    <span class="edit-validation-msg" aria-live="polite"></span>`,
+              `  </form>`,
+              `</div>`,
+            ].join('\n');
+          }
+
+          let dueDateHTML = '';
+          if (task.dueDate) {
+            const rel = TimeUtil.relative(task.dueDate);
+            dueDateHTML =
+              `<span class="task-due">\u{1F4C5} ${escapeHTML(TimeUtil.formatDue(task.dueDate))}` +
+              (rel.text
+                ? ` · <span class="task-countdown${rel.overdue ? ' is-overdue' : ''}">${escapeHTML(rel.text)}</span>`
+                : '') +
+              `</span>`;
+          }
+
+          return [
+            `<div class="task-card${ghostClass}" data-id="${escapeHTML(task.id)}">`,
+            `  <span class="candle" aria-hidden="true"><span class="flame"></span></span>`,
+            `  <div class="task-info">`,
+            `    <span class="task-title">${escapeHTML(task.title)}</span>`,
+            dueDateHTML ? `    ${dueDateHTML}` : '',
+            `  </div>`,
+            `  <div class="task-actions">`,
+            `    <button type="button" data-action="edit"     data-id="${escapeHTML(task.id)}">&#x270F;&#xFE0F; Edit</button>`,
+            `    <button type="button" data-action="delete"   data-id="${escapeHTML(task.id)}">&#x1F5D1;&#xFE0F; Delete</button>`,
+            `    <button type="button" data-action="complete" data-id="${escapeHTML(task.id)}">&#x2705; Done</button>`,
+            `  </div>`,
+            `</div>`,
+          ].filter(Boolean).join('\n');
+        }).join('\n');
+      },
+
+      /**
+       * Rebuild the #graveyard element from the completed tasks.
+       *
+       * When completed tasks exist: each is rendered as a .tombstone-card with
+       * its title and a human-readable completedAt date.
+       * When none exist: a placeholder message is shown.
+       *
+       * The <h2> heading inside #graveyard is preserved across renders.
+       *
+       * Requirements: 6.1, 6.2, 6.3
+       *
+       * @param {Task[]} tasks - Full task array (active + completed).
+       */
+      renderGraveyard(tasks) {
+        const graveyardEl = document.getElementById('graveyard');
+        if (!graveyardEl) return;
+
+        // Preserve the section heading
+        const heading = graveyardEl.querySelector('h2');
+        graveyardEl.innerHTML = '';
+        if (heading) graveyardEl.appendChild(heading);
+
+        const completed = tasks.filter(t => t.completed);
+
+        if (completed.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'graveyard-empty';
+          p.textContent = 'The graveyard is empty\u2026 for now. \uD83D\uDC7B';
+          graveyardEl.appendChild(p);
+          return;
+        }
+
+        completed.forEach(task => {
+          const card = document.createElement('div');
+          card.className = 'tombstone-card';
+          card.style.setProperty('--tilt', tiltFor(task.id) + 'deg');
+          if (task.id === App.state.justBuriedId) card.classList.add('tombstone-rise');
+
+          // Parse as local date (append T00:00:00 to avoid UTC offset shifting the day)
+          const dateStr = task.completedAt
+            ? new Date(task.completedAt + 'T00:00:00').toLocaleDateString()
+            : '';
+
+          card.innerHTML = [
+            `<div class="tombstone-rip">R.I.P.</div>`,
+            `<div class="tombstone-title">${escapeHTML(task.title)}</div>`,
+            dateStr ? `<div class="tombstone-date">Laid to rest ${escapeHTML(dateStr)}</div>` : '',
+          ].filter(Boolean).join('\n');
+
+          graveyardEl.appendChild(card);
+        });
+      },
+
+      /**
+       * Enable or disable the undo button and update its accessible label.
+       *
+       * When isEmpty is true the button is disabled and its aria-label is set to
+       * "No actions to undo". When isEmpty is false the button is enabled and
+       * its aria-label is set to "Undo last action".
+       *
+       * Requirement 7.7
+       *
+       * @param {boolean} isEmpty - True when the UndoStack has no actions.
+       */
+      renderUndoButton(isEmpty) {
+        const btn = document.getElementById('undo-btn');
+        if (!btn) return;
+
+        if (isEmpty) {
+          btn.disabled = true;
+          btn.setAttribute('aria-label', 'No actions to undo');
+        } else {
+          btn.disabled = false;
+          btn.setAttribute('aria-label', 'Undo last action');
+        }
+      },
+
+      /**
+       * Update the mute toggle button's text and icon to reflect the current
+       * mute state.
+       *
+       * When muted is true  the button reads "🔇 Unmute" (sound is off).
+       * When muted is false the button reads "🔊 Mute"   (sound is on).
+       *
+       * Requirement 9.3
+       *
+       * @param {boolean} muted - True when sound is currently muted.
+       */
+      renderMuteButton(muted) {
+        const btn = document.getElementById('mute-btn');
+        if (!btn) return;
+
+        btn.textContent = muted ? '🔇 Unmute' : '🔊 Mute';
+      },
+
+      /**
+       * Update ghost levels and countdowns on the cards already on screen,
+       * without rebuilding them. Runs every 30 seconds, so a task turns into a
+       * ghost the minute its due time passes.
+       *
+       * @param {Task[]} tasks
+       */
+      refreshTimes(tasks) {
+        document.querySelectorAll('#task-list .task-card[data-id]').forEach(card => {
+          if (card.querySelector('.edit-form')) return; // don't disturb the edit form
+
+          const task = tasks.find(t => t.id === card.dataset.id);
+          if (!task) return;
+
+          const level = TaskManager.computeGhostLevel(task.dueDate);
+          const want  = level > 0 ? `ghost-level-${level}` : null;
+          ['ghost-level-1', 'ghost-level-2', 'ghost-level-3'].forEach(c => {
+            if (c !== want) card.classList.remove(c);
+          });
+          if (want) card.classList.add(want);
+
+          const countdown = card.querySelector('.task-countdown');
+          if (countdown) {
+            const rel = TimeUtil.relative(task.dueDate);
+            countdown.textContent = rel.text;
+            countdown.classList.toggle('is-overdue', rel.overdue);
+          }
+        });
+      },
+    };
+
+    // ---------------------------------------------------------------------------
+    // App — central state and bootstrap
+    // ---------------------------------------------------------------------------
+    const App = {
+      state: {
+        /** @type {Task[]} */
+        tasks: [],
+        /** @type {string|null} Id of the task currently open in the inline edit form */
+        editingTaskId: null,
+        /** @type {string|null} Id of the task that was just finished (its grave rises) */
+        justBuriedId: null,
+      },
+
+      /**
+       * Re-render all four UI regions from current state.
+       * Called after every mutation so all views stay in sync.
+       */
+      _rerender() {
+        Renderer.renderTaskList(App.state.tasks);
+        Renderer.renderGraveyard(App.state.tasks);
+        Renderer.renderUndoButton(UndoStack.isEmpty());
+        Renderer.renderMuteButton(SoundManager.isMuted());
+      },
+
+      /**
+       * Bootstrap the application.
+       * Runs on DOMContentLoaded:
+       *  1. Loads persisted tasks and mute preference.
+       *  2. Renders the initial UI.
+       *  3. Attaches all event listeners.
+       *
+       * Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.2–7.8, 8.1, 9.4, 9.6, 9.7
+       */
+      init() {
+        // ── 1. Restore persisted state ─────────────────────────────────────────
+        const loaded = LocalStorageManager.load();
+        // Populate the shared array in place so TaskManager.tasks stays in sync.
+        App.state.tasks.push(...loaded);
+
+        const savedMute = LocalStorageManager.loadMute();
+        SoundManager.setMuted(savedMute);
+
+        // ── 2. Initial render ──────────────────────────────────────────────────
+        App._rerender();
+
+        // ── 3. Add-task form (Requirements 1.1, 1.2, 1.3, 1.4, 1.5) ───────────
+        const addForm   = document.querySelector('.add-form');
+        const titleInput = addForm.querySelector('input[name="task-title"]');
+        const dueInput   = addForm.querySelector('input[name="task-due"]');
+        const timeInput  = addForm.querySelector('input[name="task-time"]');
+        const validMsg   = addForm.querySelector('.validation-msg');
+
+        addForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+
+          const titleVal = titleInput.value;
+          const dueVal   = TimeUtil.combine(dueInput.value, timeInput.value);
+
+          // Validate (Requirement 1.3)
+          if (!titleVal.trim()) {
+            validMsg.textContent = 'Title cannot be empty.';
+            titleInput.focus();
+            return;
+          }
+
+          // Clear any previous validation message
+          validMsg.textContent = '';
+
+          // Create task (Requirement 1.2)
+          let task;
+          try {
+            task = TaskManager.createTask(titleVal, dueVal);
+          } catch (err) {
+            validMsg.textContent = err.message;
+            titleInput.focus();
+            return;
+          }
+
+          App.state.tasks.push(task);
+
+          // Push undo Action (Requirement 1.4)
+          UndoStack.push({ type: 'add', task, index: null });
+
+          // Persist (Requirement 1.5)
+          LocalStorageManager.save(App.state.tasks);
+
+          // Reset form and re-render
+          titleInput.value = '';
+          dueInput.value   = '';
+          timeInput.value  = '';
+          App._rerender();
+          Effects.lightning();
+        });
+
+        // ── 4. Task-list event delegation — click (Requirements 3.1, 3.6, 4.1, 4.2, 4.3, 5.1–5.4) ──
+        document.getElementById('task-list').addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+
+          const action = btn.dataset.action;
+          const id     = btn.dataset.id;
+
+          // ── Open edit form (Requirement 3.1) ──────────────────────────────────
+          if (action === 'edit') {
+            App.state.editingTaskId = id;
+            Renderer.renderTaskList(App.state.tasks);
+            const card = document.querySelector(`.task-card[data-id="${CSS.escape(id)}"]`);
+            if (card) {
+              const inp = card.querySelector('.edit-title-input');
+              if (inp) inp.focus();
+            }
+            return;
+          }
+
+          // ── Cancel edit (Requirement 3.6) ────────────────────────────────────
+          if (action === 'cancel-edit') {
+            App.state.editingTaskId = null;
+            Renderer.renderTaskList(App.state.tasks);
+            return;
+          }
+
+          // ── Delete (Requirements 4.1, 4.2, 4.3) ─────────────────────────────
+          if (action === 'delete') {
+            const result = TaskManager.deleteTask(id);
+            if (!result) return;
+
+            UndoStack.push({ type: 'delete', task: result.task, index: result.index });
+            LocalStorageManager.save(App.state.tasks);
+            App._rerender();
+            return;
+          }
+
+          // ── Complete / "Lay to Rest" (Requirements 5.1, 5.2, 5.3, 5.4) ──────
+          if (action === 'complete') {
+            // Remember where the card was, so the soul can rise from it
+            const cardEl = btn.closest('.task-card');
+            const rect   = cardEl ? cardEl.getBoundingClientRect() : null;
+
+            const task = TaskManager.completeTask(id);
+            if (!task) return;
+
+            UndoStack.push({ type: 'complete', task: { ...task }, index: null });
+            SoundManager.play();
+            LocalStorageManager.save(App.state.tasks);
+
+            App.state.justBuriedId = Effects.reduced ? null : task.id;
+            App._rerender();
+            App.state.justBuriedId = null;
+
+            Effects.soul(rect);
+            return;
+          }
+        });
+
+        // ── 5. Task-list event delegation — submit (save-edit) (Requirements 3.2, 3.3, 3.4, 3.5) ──
+        document.getElementById('task-list').addEventListener('submit', function (e) {
+          e.preventDefault();
+
+          const form = e.target.closest('form.edit-form');
+          if (!form) return;
+
+          const id       = form.dataset.id;
+          const titleVal = form.querySelector('.edit-title-input').value;
+          const dueVal   = TimeUtil.combine(
+            form.querySelector('.edit-due-input').value,
+            form.querySelector('.edit-time-input').value
+          );
+          const msgEl    = form.querySelector('.edit-validation-msg');
+
+          // Validate (Requirement 3.3)
+          if (!titleVal.trim()) {
+            msgEl.textContent   = 'Title cannot be empty.';
+            msgEl.style.display = 'block';
+            form.querySelector('.edit-title-input').focus();
+            return;
+          }
+
+          msgEl.style.display = 'none';
+          msgEl.textContent   = '';
+
+          // Snapshot pre-edit state for undo (Requirement 3.4)
+          const originalTask = App.state.tasks.find(t => t.id === id);
+          const snapshot = originalTask ? { ...originalTask } : null;
+
+          // Apply edit (Requirement 3.2)
+          let updatedTask;
+          try {
+            updatedTask = TaskManager.editTask(id, titleVal, dueVal);
+          } catch (err) {
+            msgEl.textContent   = err.message;
+            msgEl.style.display = 'block';
+            return;
+          }
+
+          if (!updatedTask) return; // guard: task not found or already completed
+
+          if (snapshot) {
+            UndoStack.push({ type: 'edit', task: snapshot, index: null });
+          }
+
+          // Persist (Requirement 3.5)
+          LocalStorageManager.save(App.state.tasks);
+          App.state.editingTaskId = null;
+          App._rerender();
+        });
+
+        // ── 6. Undo button (Requirements 7.2–7.8) ─────────────────────────────
+        document.getElementById('undo-btn').addEventListener('click', function () {
+          if (UndoStack.isEmpty()) return;
+
+          const action = UndoStack.pop();
+
+          switch (action.type) {
+            // Remove the task that was added (Requirement 7.3)
+            case 'add': {
+              const idx = App.state.tasks.findIndex(t => t.id === action.task.id);
+              if (idx !== -1) App.state.tasks.splice(idx, 1);
+              break;
+            }
+
+            // Restore the task to its pre-edit state (Requirement 7.4)
+            case 'edit': {
+              const idx = App.state.tasks.findIndex(t => t.id === action.task.id);
+              if (idx !== -1) App.state.tasks[idx] = { ...action.task };
+              break;
+            }
+
+            // Re-insert the deleted task at its original position (Requirement 7.5)
+            case 'delete': {
+              const insertAt = typeof action.index === 'number'
+                ? Math.min(action.index, App.state.tasks.length)
+                : App.state.tasks.length;
+              App.state.tasks.splice(insertAt, 0, { ...action.task });
+              break;
+            }
+
+            // Move the task back to active list and clear completion (Requirement 7.6)
+            case 'complete': {
+              const task = App.state.tasks.find(t => t.id === action.task.id);
+              if (task) {
+                task.completed   = false;
+                task.completedAt = null;
+              }
+              break;
+            }
+          }
+
+          // Persist the reverted state (Requirement 7.8)
+          LocalStorageManager.save(App.state.tasks);
+          App._rerender();
+
+          const messages = {
+            add:      'The spirits took it back…',
+            edit:     'Time rewinds…',
+            delete:   'The spirits have returned it…',
+            complete: 'Risen from the grave…',
+          };
+          Effects.toast(messages[action.type] || 'The spirits have returned it…');
+        });
+
+        // ── 7. Mute toggle (Requirements 9.4, 9.7) ────────────────────────────
+        document.getElementById('mute-btn').addEventListener('click', function () {
+          const newMuted = SoundManager.toggleMute();
+          LocalStorageManager.saveMute(newMuted);
+          Renderer.renderMuteButton(newMuted);
+        });
+
+        // ── 8. Keep ghosts and countdowns up to date ─────────────────────────
+        setInterval(() => Renderer.refreshTimes(App.state.tasks), 30000);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) Renderer.refreshTimes(App.state.tasks);
+        });
+
+        // ── 9. Background bats ───────────────────────────────────────────────
+        Effects.startBats();
+      },
+    };
+
+    // Keep TaskManager.tasks pointing at the same array as App.state.tasks so
+    // both references always reflect the live list.
+    TaskManager.tasks = App.state.tasks;
+
+    // ---------------------------------------------------------------------------
+    // Bootstrap — run App.init() once the DOM is ready (Requirement 8.1)
+    // ---------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => App.init());
+
+  </script>
+
+</body>
+</html>
